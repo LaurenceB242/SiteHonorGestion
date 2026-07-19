@@ -1,0 +1,58 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    text-align: center;
+    background-color: rgb(0, 0, 0);
+    color: white;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    color: black;
+}
+
+th, td {
+    border: 1px solid black;
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background-color: #f4f4f4;
+}
+
+/* Couleurs d'état du stock */
+.low { background-color: #ffcccc; }
+.normal { background-color: #ffffcc; }
+.high { background-color: #ccffcc; }
+
+.delete-btn {
+    background-color: red;
+    color: white;
+    border: none;
+    padding: 5px;
+    cursor: pointer;
+}
+
+input {
+    padding: 5px;
+    margin: 5px;
+}
+
+h2 {
+    color: white;
+}
+
+/* Setup container colors specific to your design */
+.container-orange {
+    background-color: #ff7700;
+    padding: 15px;
+    border-radius: 8px;
+    color: black;
+}
+
+.container-orange h2 {
+    color: black;
+}

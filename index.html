@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion du Stock et des Finances</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <img src="./image/logo.png" alt="Logo Club" style="max-width: 200px;">
+    </header>
+   
+    <div class="container-orange">
+        <h2 style="background-color: #ff7700;">Gestion du Stock et des Finances du Club</h2>
+    
+        <form id="passwordForm">
+            <label>Mot de passe :</label>
+            <input type="password" id="passwordInput" required>
+            <button type="button" onclick="checkPassword()">Valider</button>
+        </form>
+
+        <div id="contentSection" style="display:none;">
+            <form id="addItemForm">
+                <label>Nom de l'objet :</label>
+                <input type="text" id="itemName" required>
+                <label>Quantité (+/-) :</label>
+                <input type="number" id="itemQuantity" required>
+                <button type="submit">Mettre à jour</button>
+            </form>
+
+            <h2 style="text-decoration: underline;">Stock</h2>
+            <table style="background-color: #eac394;">
+                <thead>
+                    <tr>
+                        <th>Objet</th>
+                        <th>Quantité</th>
+                        <th>État</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="stockTable"></tbody>
+            </table>
+
+            <div style="background-color: #ff7700; margin-top: 20px;">
+                <h2 style="text-decoration: underline;">Gestion des Finances</h2>
+                <form id="financeForm">
+                    <label>Avoirs financiers de départ ($) :</label>
+                    <input type="number" id="initialBalance" value="0">
+                    <button type="button" onclick="setInitialBalance()">Valider</button>
+                </form>
+
+             <form id="financeUpdateForm">
+                <label>Dépense ($) :</label>
+                <input type="number" id="expense">
+                <label>Bénéfice ($) :</label>
+                <input type="number" id="income">
+                <button type="submit">Mettre à jour</button>
+                <h2 style="color: rgb(215, 0, 0);">Solde du Club : <span id="balance">0</span> $</h2>
+            </form>
+        </div>
+    </div>
+
+    <div id="readOnlySection" style="display:none;">
+        <h2>Stock (Lecture seule)</h2>
+        <table style="background-color: #eac394;">
+            <thead>
+                <tr>
+                    <th>Objet</th>
+                    <th>Quantité</th>
+                    <th>État</th>
+                </tr>
+            </thead>
+            <tbody id="readOnlyStockTable"></tbody>
+        </table>
+
+        <h2>Finances (Lecture seule)</h2>
+        <p>Avoirs financiers de départ : $<span id="roInitialBalance">0</span></p>
+        <p>Solde du Club : $<span id="roBalance">0</span></p>
+    </div>
+    </div>
+
+   
+    <script>
+        // Fonction utilitaire pour parler au serveur PHP
+        async function apiCall(params) {
+            const formData = new FormData();
+            for (const key in params) {
+                formData.append(key, params[key]);
+            }
+            const response = await fetch('api.php', {
+                method: 'POST',
+                body: formData
+            });
+            return response.json();
+        }
+
+        async function checkPassword() {
+            const input = document.getElementById("passwordInput").value;
+            
+            // On envoie le mot de passe au serveur pour vérification
+            const result = await apiCall({ action: 'login', password: input });
+
+            if (result.success) {
+                document.getElementById("contentSection").style.display = "block";
+                document.getElementById("passwordForm").style.display = "none";
+                loadData(true); // Charger données en mode admin
+            } else {
+                alert("Mot de passe incorrect, passage en lecture seule.");
+                document.getElementById("readOnlySection").style.display = "block";
+                document.getElementById("passwordForm").style.display = "none";
+                loadData(false); // Charger données en mode lecture seule
+            }
+        }
+
+        async function loadData(isAdmin) {
+            const data = await apiCall({ action: 'get_data' });
+            
+            // Mise à jour Finances
+            const bal = parseFloat(data.balance).toFixed(2);
+            const initBal = parseFloat(data.initialBalance).toFixed(2);
+            
+            if (isAdmin) {
+                document.getElementById("balance").textContent = bal;
+                document.getElementById("initialBalance").value = initBal;
+                renderTable(data.stock, "stockTable", true);
+            } else {
+                document.getElementById("roBalance").textContent = bal;
+                document.getElementById("roInitialBalance").textContent = initBal;
+                renderTable(data.stock, "readOnlyStockTable", false);
+            }
+        }
+
+        function renderTable(stockData, tableId, isAdmin) {
+            const tableBody = document.getElementById(tableId);
+            tableBody.innerHTML = "";
+
+            stockData.forEach(item => {
+                const row = document.createElement("tr");
+                let qty = parseInt(item.quantity);
+                let displayedQuantity = qty < 0 ? 0 : qty;
+                let status = "Réapprovisionnement";
+                let className = "low";
+
+                if (displayedQuantity >= 2 && displayedQuantity <= 10) {
+                    status = "Normal";
+                    className = "normal";
+                } else if (displayedQuantity > 10) {
+                    status = "Très favorable";
+                    className = "high";
+                }
+
+                let html = `<td>${item.name}</td><td>${displayedQuantity}</td><td class="${className}">${status}</td>`;
+                
+                if (isAdmin) {
+                    html += `<td><button class="delete-btn" onclick="deleteItem(${item.id})">Supprimer</button></td>`;
+                }
+
+                row.innerHTML = html;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // --- ACTIONS ADMIN ---
+
+        document.getElementById("addItemForm").addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const name = document.getElementById("itemName").value.trim();
+            const quantity = document.getElementById("itemQuantity").value;
+
+            if (name && quantity) {
+                await apiCall({ action: 'update_stock', name: name, quantity: quantity });
+                loadData(true); // Recharger la table
+                this.reset();
+            }
+        });
+
+        async function deleteItem(id) {
+            if(confirm("Supprimer cet objet ?")) {
+                await apiCall({ action: 'delete_item', id: id });
+                loadData(true);
+            }
+        }
+
+        document.getElementById("financeUpdateForm").addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const expense = document.getElementById("expense").value || 0;
+            const income = document.getElementById("income").value || 0;
+            
+            await apiCall({ action: 'update_finance', expense: expense, income: income });
+            loadData(true);
+            this.reset();
+        });
+
+        async function setInitialBalance() {
+            const amount = document.getElementById("initialBalance").value || 0;
+            await apiCall({ action: 'set_initial', amount: amount });
+            loadData(true);
+        }
+    </script>
+</body>
+</html>
